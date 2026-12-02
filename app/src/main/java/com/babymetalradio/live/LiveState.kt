@@ -1,0 +1,47 @@
+package com.babymetalradio.live
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Estado de la transmisión que ven el servicio y la pantalla. */
+enum class LiveStatus {
+    DETENIDO,
+    CONECTANDO,
+    EN_VIVO,
+    ERROR
+}
+
+data class LiveUiState(
+    val status: LiveStatus = LiveStatus.DETENIDO,
+    val message: String = "",
+    /** Nivel del micrófono, de 0 a 1. */
+    val micLevel: Float = 0f,
+    val elapsedSeconds: Long = 0L
+)
+
+/**
+ * Estado compartido entre LiveService y MainActivity. El servicio lo
+ * actualiza y la pantalla lo observa; así no hace falta enlazar (bind)
+ * el servicio.
+ */
+object LiveState {
+    private val _state = MutableStateFlow(LiveUiState())
+    val state: StateFlow<LiveUiState> = _state.asStateFlow()
+
+    fun setStatus(status: LiveStatus, message: String = "") {
+        _state.value = _state.value.copy(status = status, message = message)
+    }
+
+    fun setLevel(level: Float) {
+        _state.value = _state.value.copy(micLevel = level.coerceIn(0f, 1f))
+    }
+
+    fun setElapsed(seconds: Long) {
+        _state.value = _state.value.copy(elapsedSeconds = seconds)
+    }
+
+    fun reset() {
+        _state.value = LiveUiState()
+    }
+}
