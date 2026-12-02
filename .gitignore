@@ -1,0 +1,20 @@
+# Archivos de Gradle / Android Studio
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Archivos generados por el build
+app/build/
+build/
+
+# Llaves de firma: nunca se suben al repo
+*.jks
+*.keystore
+debug.keystore
