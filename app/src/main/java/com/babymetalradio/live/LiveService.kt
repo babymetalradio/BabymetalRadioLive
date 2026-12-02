@@ -249,7 +249,7 @@ class LiveService : Service() {
             sum += s * s
         }
         val rms = sqrt(sum / count)
-        return (rms * 4f).coerceIn(0f, 1f).toFloat()
+        return (rms * 4f).coerceIn(0.0, 1.0).toFloat()
     }
 
     private fun createNotificationChannel() {
