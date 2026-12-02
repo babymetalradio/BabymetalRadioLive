@@ -30,13 +30,11 @@ jobs:
       - name: Instalar Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Configurar Android SDK (sdkmanager en PATH)
-        uses: android-actions/setup-android@v3
-
       - name: Instalar NDK y CMake
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "ndk;27.0.12077973" "cmake;3.22.1"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "ndk;27.0.12077973" "cmake;3.22.1"
 
       - name: Generar wrapper de Gradle (si falta el jar)
         run: |
