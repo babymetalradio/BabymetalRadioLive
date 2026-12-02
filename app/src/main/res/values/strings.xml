@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Radio en Vivo</string>
+    <string name="station_label">BABYMETAL RADIO</string>
+
+    <string name="status_stopped">Detenido</string>
+    <string name="status_connecting">Conectando… %1$s</string>
+    <string name="status_live">EN VIVO</string>
+    <string name="status_error">Error: %1$s</string>
+
+    <string name="transmit">TRANSMITIR</string>
+    <string name="stop">DETENER</string>
+    <string name="mic_level">Nivel de micrófono</string>
+    <string name="settings_button">Ajustes de Zeno</string>
+    <string name="config_empty">Sin configurar: abre Ajustes y llena los datos de Zeno.</string>
+    <string name="config_summary">%1$s:%2$d %3$s</string>
+
+    <string name="title_settings">Ajustes de Zeno</string>
+    <string name="hint_settings">Estos datos están en tu panel de Zeno: Stations → tu estación → Broadcast Settings. La contraseña es la de fuente (source password), no la de tu cuenta de Zeno.</string>
+    <string name="label_host">Host</string>
+    <string name="label_port">Puerto</string>
+    <string name="label_mount">Mountpoint (con / al inicio)</string>
+    <string name="label_password">Contraseña de fuente</string>
+    <string name="save_button">Guardar</string>
+    <string name="settings_saved">Ajustes guardados</string>
+    <string name="error_host_required">Falta el host</string>
+    <string name="error_port_invalid">Puerto inválido (1–65535)</string>
+    <string name="error_mount_required">Falta el mountpoint</string>
+    <string name="error_password_required">Falta la contraseña</string>
+</resources>
