@@ -17,7 +17,13 @@ data class LiveUiState(
     val message: String = "",
     /** Nivel del micrófono, de 0 a 1. */
     val micLevel: Float = 0f,
-    val elapsedSeconds: Long = 0L
+    val elapsedSeconds: Long = 0L,
+    /** Canción actual de la playlist (vacío si no hay ninguna). */
+    val trackName: String = "",
+    /** ¿Está sonando la música de fondo ahora mismo? */
+    val musicPlaying: Boolean = false,
+    /** Último error de música (p. ej. canción saltada). Se limpia al mostrarlo. */
+    val musicError: String = ""
 )
 
 /**
@@ -39,6 +45,18 @@ object LiveState {
 
     fun setElapsed(seconds: Long) {
         _state.value = _state.value.copy(elapsedSeconds = seconds)
+    }
+
+    fun setMusic(trackName: String, playing: Boolean) {
+        _state.value = _state.value.copy(trackName = trackName, musicPlaying = playing)
+    }
+
+    fun setMusicError(message: String) {
+        _state.value = _state.value.copy(musicError = message)
+    }
+
+    fun clearMusicError() {
+        _state.value = _state.value.copy(musicError = "")
     }
 
     fun reset() {

@@ -3,8 +3,11 @@ package com.babymetalradio.live
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Button
+import android.widget.SeekBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -20,6 +23,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var settingsManager: SettingsManager
 
+    private var pendingJingleSlot = 0
+    private var lastTrackName: String? = null
+    private var lastMusicPlaying: Boolean? = null
+    private var lastMusicError = ""
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
@@ -34,15 +42,98 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val addMusicLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isEmpty()) return@registerForActivityResult
+        val added = RadioController.addTracks(this, uris)
+        if (added > 0) {
+            Toast.makeText(this, getString(R.string.music_added, added), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val pickJingleLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        val name = RadioController.setJingle(this, pendingJingleSlot, uri)
+        setJingleButtonLabel(pendingJingleSlot, name)
+        Toast.makeText(
+            this,
+            getString(R.string.jingle_set, pendingJingleSlot + 1),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         settingsManager = SettingsManager(this)
+        RadioController.init(this)
 
         binding.buttonTransmit.setOnClickListener { onTransmitClicked() }
         binding.buttonSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
+        }
+
+        // --- Música de fondo ---
+        binding.switchMusic.isChecked = RadioController.musicEnabled
+        binding.switchMusic.setOnCheckedChangeListener { _, checked ->
+            RadioController.setMusicEnabled(checked)
+        }
+        binding.switchShuffle.isChecked = RadioController.shuffle
+        binding.switchShuffle.setOnCheckedChangeListener { _, checked ->
+            RadioController.setShuffle(checked)
+        }
+        binding.buttonAddMusic.setOnClickListener {
+            addMusicLauncher.launch(arrayOf("audio/*"))
+        }
+        binding.buttonClearPlaylist.setOnClickListener {
+            RadioController.clearPlaylist()
+            Toast.makeText(this, R.string.playlist_cleared, Toast.LENGTH_SHORT).show()
+        }
+        binding.buttonPrev.setOnClickListener { RadioController.previous() }
+        binding.buttonNext.setOnClickListener { RadioController.next() }
+        binding.buttonPlayPause.setOnClickListener { RadioController.togglePause() }
+
+        // --- Volúmenes ---
+        binding.textMicVolume.text = getString(R.string.mic_volume, RadioController.micVolume)
+        binding.seekMic.max = 100
+        binding.seekMic.progress = RadioController.micVolume
+        binding.seekMic.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                RadioController.setMicVolume(progress)
+                binding.textMicVolume.text = getString(R.string.mic_volume, progress)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        binding.textMusicVolume.text =
+            getString(R.string.music_volume, RadioController.musicVolume)
+        binding.seekMusic.max = 100
+        binding.seekMusic.progress = RadioController.musicVolume
+        binding.seekMusic.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                RadioController.setMusicVolume(progress)
+                binding.textMusicVolume.text = getString(R.string.music_volume, progress)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        // --- Jingles ---
+        for (slot in 0 until JinglePlayer.SLOT_COUNT) {
+            setJingleButtonLabel(slot, RadioController.jingleName(slot))
+            jinglePlayButton(slot).setOnClickListener { RadioController.playJingle(slot) }
+            jinglePickButton(slot).setOnClickListener {
+                pendingJingleSlot = slot
+                pickJingleLauncher.launch(arrayOf("audio/*"))
+            }
         }
 
         lifecycleScope.launch {
@@ -124,6 +215,42 @@ class MainActivity : AppCompatActivity() {
         }
         binding.levelBar.progress = (state.micLevel * 100).toInt()
         binding.textTimer.text = formatTime(state.elapsedSeconds)
+
+        // Música: solo se toca la pantalla cuando algo cambió, para no
+        // pelear con los switches y sliders mientras el usuario los usa.
+        if (state.trackName != lastTrackName) {
+            lastTrackName = state.trackName
+            binding.textTrack.text = state.trackName.ifBlank { getString(R.string.no_track) }
+        }
+        if (state.musicPlaying != lastMusicPlaying) {
+            lastMusicPlaying = state.musicPlaying
+            binding.buttonPlayPause.text = getString(
+                if (state.musicPlaying) R.string.pause else R.string.play
+            )
+        }
+        if (state.musicError.isNotBlank() && state.musicError != lastMusicError) {
+            lastMusicError = ""
+            Toast.makeText(this, state.musicError, Toast.LENGTH_LONG).show()
+            LiveState.clearMusicError()
+        }
+    }
+
+    private fun jinglePlayButton(slot: Int): Button = when (slot) {
+        0 -> binding.buttonJingle1
+        1 -> binding.buttonJingle2
+        2 -> binding.buttonJingle3
+        else -> binding.buttonJingle4
+    }
+
+    private fun jinglePickButton(slot: Int): Button = when (slot) {
+        0 -> binding.buttonJinglePick1
+        1 -> binding.buttonJinglePick2
+        2 -> binding.buttonJinglePick3
+        else -> binding.buttonJinglePick4
+    }
+
+    private fun setJingleButtonLabel(slot: Int, name: String?) {
+        jinglePlayButton(slot).text = name ?: getString(R.string.jingle_default, slot + 1)
     }
 
     private fun formatTime(seconds: Long): String {

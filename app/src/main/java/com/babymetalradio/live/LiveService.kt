@@ -41,6 +41,9 @@ class LiveService : Service() {
         private const val PCM_CHUNK_SAMPLES = 4096
         private const val RECONNECT_INITIAL_MS = 2_000L
         private const val RECONNECT_MAX_MS = 30_000L
+        // Ducking: si el mic pasa este RMS, la música baja a DUCK_LEVEL.
+        private const val DUCK_THRESHOLD = 0.08
+        private const val DUCK_LEVEL = 0.2f
     }
 
     @Volatile
@@ -76,6 +79,7 @@ class LiveService : Service() {
 
     private fun startStreaming() {
         if (running) return
+        RadioController.init(applicationContext)
         val settings = SettingsManager(this).load()
         if (!settings.isComplete()) {
             LiveState.setStatus(
@@ -147,8 +151,11 @@ class LiveService : Service() {
             }
             audioRecord.startRecording()
             val pcm = ShortArray(PCM_CHUNK_SAMPLES)
+            val musicBuf = ShortArray(PCM_CHUNK_SAMPLES)
+            var duckGain = 1f
             var lastLevelMs = 0L
             var lastTimerMs = 0L
+            var lastRms = 0.0
             while (running) {
                 if (client == null) {
                     try {
@@ -178,13 +185,45 @@ class LiveService : Service() {
                     break
                 }
                 if (read == 0) continue
+                lastRms = rms(pcm, read)
+                // Mezcla en flotantes: micrófono + música de fondo
+                // (con ducking: baja sola cuando se habla) + jingles.
+                // Se hace el clamp al final para no saturar.
+                val targetDuck = if (lastRms > DUCK_THRESHOLD) DUCK_LEVEL else 1f
+                duckGain += if (targetDuck < duckGain) {
+                    (targetDuck - duckGain) * 0.25f
+                } else {
+                    (targetDuck - duckGain) * 0.02f
+                }
+                val mix = FloatArray(read)
+                val micGain = RadioController.micVolume / 100f
+                for (i in 0 until read) {
+                    mix[i] = (pcm[i] / 32768f) * micGain
+                }
+                if (RadioController.musicEnabled) {
+                    val got = RadioController.readMusic(musicBuf, read)
+                    if (got > 0) {
+                        val musicGain = (RadioController.musicVolume / 100f) * duckGain
+                        for (i in 0 until got) {
+                            mix[i] += (musicBuf[i] / 32768f) * musicGain
+                        }
+                    }
+                }
+                RadioController.mixJingles(mix, read)
+                for (i in 0 until read) {
+                    pcm[i] = (mix[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
+                }
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastLevelMs >= 100) {
-                    LiveState.setLevel(micLevel(pcm, read))
+                    LiveState.setLevel((lastRms * 4).coerceIn(0.0, 1.0).toFloat())
                     lastLevelMs = now
                 }
                 if (now - lastTimerMs >= 1000) {
                     LiveState.setElapsed((now - startTimeMs) / 1000)
+                    LiveState.setMusic(
+                        RadioController.currentTrackName() ?: "",
+                        RadioController.isPlaying()
+                    )
                     lastTimerMs = now
                 }
                 val mp3 = encoder.encode(pcm, read) ?: continue
@@ -241,15 +280,14 @@ class LiveService : Service() {
         }
     }
 
-    /** Nivel del micrófono de 0 a 1 a partir del RMS del bloque PCM. */
-    private fun micLevel(pcm: ShortArray, count: Int): Float {
+    /** RMS del bloque PCM, de 0 a ~1. Sirve para el nivel y el ducking. */
+    private fun rms(pcm: ShortArray, count: Int): Double {
         var sum = 0.0
         for (i in 0 until count) {
             val s = pcm[i].toDouble() / 32768.0
             sum += s * s
         }
-        val rms = sqrt(sum / count)
-        return (rms * 4f).coerceIn(0.0, 1.0).toFloat()
+        return sqrt(sum / count)
     }
 
     private fun createNotificationChannel() {

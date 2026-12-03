@@ -27,4 +27,24 @@
     <string name="error_port_invalid">Puerto inválido (1–65535)</string>
     <string name="error_mount_required">Falta el mountpoint</string>
     <string name="error_password_required">Falta la contraseña</string>
+
+    <string name="music_section">Música</string>
+    <string name="music_enabled">Música de fondo</string>
+    <string name="no_track">Sin canciones en la lista</string>
+    <string name="previous">Anterior</string>
+    <string name="next">Siguiente</string>
+    <string name="play">Reproducir</string>
+    <string name="pause">Pausar</string>
+    <string name="add_music">Agregar canciones</string>
+    <string name="clear_playlist">Limpiar lista</string>
+    <string name="shuffle">Aleatorio</string>
+    <string name="mic_volume">Micrófono: %1$d%%</string>
+    <string name="music_volume">Música: %1$d%%</string>
+    <string name="jingles_section">Jingles y cortinillas</string>
+    <string name="jingle_default">Jingle %1$d</string>
+    <string name="jingle_label">Jingle</string>
+    <string name="jingle_pick">Elegir</string>
+    <string name="music_added">%1$d canciones agregadas</string>
+    <string name="playlist_cleared">Lista limpiada</string>
+    <string name="jingle_set">Jingle %1$d listo</string>
 </resources>
