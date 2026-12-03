@@ -9,7 +9,9 @@ enum class LiveStatus {
     DETENIDO,
     CONECTANDO,
     EN_VIVO,
-    ERROR
+    ERROR,
+    /** Prueba de niveles: mic + música locales, sin transmitir. */
+    PREVIEW
 }
 
 data class LiveUiState(

@@ -10,6 +10,9 @@
 
     <string name="transmit">TRANSMITIR</string>
     <string name="stop">DETENER</string>
+    <string name="status_preview">Probando niveles</string>
+    <string name="preview_levels">Probar niveles</string>
+    <string name="stop_preview">Detener prueba</string>
     <string name="mic_level">Nivel de micrófono</string>
     <string name="music_level">Nivel de música</string>
     <string name="monitor">Escuchar en el teléfono</string>

@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.Toast
@@ -27,13 +28,21 @@ class MainActivity : AppCompatActivity() {
     private var lastTrackName: String? = null
     private var lastMusicPlaying: Boolean? = null
     private var lastMusicError = ""
+    /** ¿El permiso que se pidió era para la prueba de niveles? */
+    private var pendingPreview = false
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
         if (granted[Manifest.permission.RECORD_AUDIO] == true) {
-            startLive()
+            if (pendingPreview) {
+                pendingPreview = false
+                startPreview()
+            } else {
+                startLive()
+            }
         } else {
+            pendingPreview = false
             Toast.makeText(
                 this,
                 "Sin permiso de micrófono no se puede transmitir.",
@@ -73,6 +82,7 @@ class MainActivity : AppCompatActivity() {
         RadioController.init(this)
 
         binding.buttonTransmit.setOnClickListener { onTransmitClicked() }
+        binding.buttonPreview.setOnClickListener { onPreviewClicked() }
         binding.buttonSettings.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -153,6 +163,14 @@ class MainActivity : AppCompatActivity() {
         renderConfigSummary()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // La prueba de niveles solo vive mientras la pantalla está abierta.
+        if (LiveState.state.value.status == LiveStatus.PREVIEW) {
+            stopPreview()
+        }
+    }
+
     private fun renderConfigSummary() {
         val s = settingsManager.load()
         binding.textConfig.text = if (s.host.isBlank() && s.mount.isBlank()) {
@@ -167,6 +185,10 @@ class MainActivity : AppCompatActivity() {
         if (status == LiveStatus.EN_VIVO || status == LiveStatus.CONECTANDO) {
             stopLive()
             return
+        }
+        if (status == LiveStatus.PREVIEW) {
+            // De la prueba al vivo: se detiene la prueba y se transmite.
+            stopPreview()
         }
         if (!settingsManager.load().isComplete()) {
             Toast.makeText(this, "Primero llena los datos de Zeno en Ajustes.", Toast.LENGTH_LONG).show()
@@ -192,6 +214,35 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun onPreviewClicked() {
+        if (LiveState.state.value.status == LiveStatus.PREVIEW) {
+            stopPreview()
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingPreview = true
+            permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+        } else {
+            startPreview()
+        }
+    }
+
+    private fun startPreview() {
+        val intent = Intent(this, LiveService::class.java).apply {
+            action = LiveService.ACTION_PREVIEW_START
+        }
+        startService(intent)
+    }
+
+    private fun stopPreview() {
+        val intent = Intent(this, LiveService::class.java).apply {
+            action = LiveService.ACTION_PREVIEW_STOP
+        }
+        startService(intent)
+    }
+
     private fun startLive() {
         val intent = Intent(this, LiveService::class.java).apply {
             action = LiveService.ACTION_START
@@ -211,11 +262,21 @@ class MainActivity : AppCompatActivity() {
             LiveStatus.DETENIDO -> getString(R.string.status_stopped)
             LiveStatus.CONECTANDO -> getString(R.string.status_connecting, state.message)
             LiveStatus.EN_VIVO -> getString(R.string.status_live)
+            LiveStatus.PREVIEW -> getString(R.string.status_preview)
             LiveStatus.ERROR -> getString(R.string.status_error, state.message)
         }
         binding.buttonTransmit.text = when (state.status) {
             LiveStatus.EN_VIVO, LiveStatus.CONECTANDO -> getString(R.string.stop)
             else -> getString(R.string.transmit)
+        }
+        // La prueba solo existe cuando no se está en vivo.
+        binding.buttonPreview.visibility = when (state.status) {
+            LiveStatus.EN_VIVO, LiveStatus.CONECTANDO -> View.GONE
+            else -> View.VISIBLE
+        }
+        binding.buttonPreview.text = when (state.status) {
+            LiveStatus.PREVIEW -> getString(R.string.stop_preview)
+            else -> getString(R.string.preview_levels)
         }
         binding.levelBar.progress = (state.micLevel * 100).toInt()
         binding.levelBarMusic.progress = (state.musicLevel * 100).toInt()
