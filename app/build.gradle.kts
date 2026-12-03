@@ -11,11 +11,27 @@ android {
         applicationId = "com.babymetalradio.live"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
+    }
+
+    // Keystore debug FIJO (app/debug.keystore, commiteado): todos los
+    // builds de GitHub Actions firman con la misma clave, así el APK
+    // debug se puede instalar encima sin desinstalar. Es solo la clave
+    // debug estándar, nunca usarla para release.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
