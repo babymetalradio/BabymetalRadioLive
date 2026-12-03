@@ -80,7 +80,7 @@ class MainActivity : AppCompatActivity() {
         // --- Música de fondo ---
         binding.switchMusic.isChecked = RadioController.musicEnabled
         binding.switchMusic.setOnCheckedChangeListener { _, checked ->
-            RadioController.setMusicEnabled(checked)
+            RadioController.updateMusicEnabled(checked)
         }
         binding.switchShuffle.isChecked = RadioController.shuffle
         binding.switchShuffle.setOnCheckedChangeListener { _, checked ->
@@ -104,7 +104,7 @@ class MainActivity : AppCompatActivity() {
         binding.seekMic.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
-                RadioController.setMicVolume(progress)
+                RadioController.updateMicVolume(progress)
                 binding.textMicVolume.text = getString(R.string.mic_volume, progress)
             }
 
@@ -118,7 +118,7 @@ class MainActivity : AppCompatActivity() {
         binding.seekMusic.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
-                RadioController.setMusicVolume(progress)
+                RadioController.updateMusicVolume(progress)
                 binding.textMusicVolume.text = getString(R.string.music_volume, progress)
             }
 

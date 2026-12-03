@@ -113,7 +113,7 @@ object RadioController {
         LiveState.setMusic(currentTrackName() ?: "", isPlaying())
     }
 
-    fun setMusicEnabled(enabled: Boolean) {
+    fun updateMusicEnabled(enabled: Boolean) {
         musicEnabled = enabled
         prefs().edit().putBoolean(KEY_MUSIC_ENABLED, enabled).apply()
         LiveState.setMusic(currentTrackName() ?: "", isPlaying())
@@ -124,12 +124,12 @@ object RadioController {
         prefs().edit().putBoolean(KEY_SHUFFLE, enabled).apply()
     }
 
-    fun setMusicVolume(volume: Int) {
+    fun updateMusicVolume(volume: Int) {
         musicVolume = volume.coerceIn(0, 100)
         prefs().edit().putInt(KEY_MUSIC_VOLUME, musicVolume).apply()
     }
 
-    fun setMicVolume(volume: Int) {
+    fun updateMicVolume(volume: Int) {
         micVolume = volume.coerceIn(0, 100)
         prefs().edit().putInt(KEY_MIC_VOLUME, micVolume).apply()
     }
@@ -209,8 +209,8 @@ object RadioController {
             val array = JSONArray(prefs.getString(KEY_JINGLES, "[]") ?: "[]")
             for (i in 0 until minOf(array.length(), JinglePlayer.SLOT_COUNT)) {
                 val obj = array.getJSONObject(i)
-                jingleUris[i] = obj.optString("u", "").ifBlank { null }
-                jingleNames[i] = obj.optString("n", "").ifBlank { null }
+                jingleUris[i] = obj.optString("u", "").takeIf { it.isNotBlank() }
+                jingleNames[i] = obj.optString("n", "").takeIf { it.isNotBlank() }
             }
         } catch (_: Exception) {
         }
