@@ -86,6 +86,10 @@ class MainActivity : AppCompatActivity() {
         binding.switchShuffle.setOnCheckedChangeListener { _, checked ->
             RadioController.setShuffle(checked)
         }
+        binding.switchMonitor.isChecked = RadioController.monitorEnabled
+        binding.switchMonitor.setOnCheckedChangeListener { _, checked ->
+            RadioController.updateMonitorEnabled(checked)
+        }
         binding.buttonAddMusic.setOnClickListener {
             addMusicLauncher.launch(arrayOf("audio/*"))
         }
@@ -214,6 +218,7 @@ class MainActivity : AppCompatActivity() {
             else -> getString(R.string.transmit)
         }
         binding.levelBar.progress = (state.micLevel * 100).toInt()
+        binding.levelBarMusic.progress = (state.musicLevel * 100).toInt()
         binding.textTimer.text = formatTime(state.elapsedSeconds)
 
         // Música: solo se toca la pantalla cuando algo cambió, para no

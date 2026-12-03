@@ -21,10 +21,14 @@ import kotlin.math.sqrt
 /**
  * Servicio en primer plano que transmite el micrófono en vivo a Zeno.
  *
- * Flujo: micrófono (AudioRecord, 44.1 kHz mono) -> MP3 con LAME
- * (128 kbps estéreo) -> cliente Icecast -> Zeno. La notificación
- * persistente es lo que evita que Android mate la transmisión mientras
- * está en vivo.
+ * Flujo: micrófono (AudioRecord, 44.1 kHz mono) -> mezcla con música
+ * de fondo (con ducking) y jingles -> MP3 con LAME (128 kbps estéreo)
+ * -> cliente Icecast -> Zeno. La notificación persistente es lo que
+ * evita que Android mate la transmisión mientras está en vivo.
+ *
+ * Si el monitoreo local está prendido, la misma mezcla también se
+ * escucha en el teléfono (AudioTrack); un fallo ahí nunca tumba el
+ * stream.
  *
  * Si se cae la conexión, reintenta solo con espera creciente (2 s, 4 s,
  * 8 s... hasta 30 s). El micrófono sigue prendido y lo que se codifica
@@ -118,6 +122,7 @@ class LiveService : Service() {
     private fun streamLoop(settings: StreamSettings) {
         var encoder: Mp3Encoder? = null
         var audioRecord: AudioRecord? = null
+        var monitor: MonitorPlayer? = null
         var reconnectDelayMs = RECONNECT_INITIAL_MS
         try {
             val minBuf = AudioRecord.getMinBufferSize(
@@ -200,22 +205,38 @@ class LiveService : Service() {
                 for (i in 0 until read) {
                     mix[i] = (pcm[i] / 32768f) * micGain
                 }
+                // Nivel de la música después de ganancia y ducking.
+                var musicRms = 0.0
                 if (RadioController.musicEnabled) {
                     val got = RadioController.readMusic(musicBuf, read)
                     if (got > 0) {
                         val musicGain = (RadioController.musicVolume / 100f) * duckGain
+                        var sumSq = 0.0
                         for (i in 0 until got) {
-                            mix[i] += (musicBuf[i] / 32768f) * musicGain
+                            val s = (musicBuf[i] / 32768f) * musicGain
+                            mix[i] += s
+                            sumSq += s * s
                         }
+                        musicRms = sqrt(sumSq / got)
                     }
                 }
                 RadioController.mixJingles(mix, read)
                 for (i in 0 until read) {
                     pcm[i] = (mix[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort()
                 }
+                // Monitoreo local: la misma mezcla que va al aire suena
+                // en el teléfono. Si se apaga, se libera el reproductor.
+                if (RadioController.monitorEnabled) {
+                    if (monitor == null) monitor = MonitorPlayer()
+                    monitor?.write(pcm, read)
+                } else if (monitor != null) {
+                    monitor?.release()
+                    monitor = null
+                }
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastLevelMs >= 100) {
                     LiveState.setLevel((lastRms * 4).coerceIn(0.0, 1.0).toFloat())
+                    LiveState.setMusicLevel((musicRms * 4).coerceIn(0.0, 1.0).toFloat())
                     lastLevelMs = now
                 }
                 if (now - lastTimerMs >= 1000) {
@@ -262,6 +283,10 @@ class LiveService : Service() {
             }
             audioRecord?.release()
             try {
+                monitor?.release()
+            } catch (_: Exception) {
+            }
+            try {
                 encoder?.close()
             } catch (_: Exception) {
             }
@@ -271,6 +296,7 @@ class LiveService : Service() {
             // una parada normal, se vuelve a "Detenido".
             if (LiveState.state.value.status == LiveStatus.ERROR) {
                 LiveState.setLevel(0f)
+                LiveState.setMusicLevel(0f)
                 LiveState.setElapsed(0)
             } else {
                 LiveState.reset()

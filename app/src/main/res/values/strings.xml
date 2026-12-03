@@ -11,6 +11,9 @@
     <string name="transmit">TRANSMITIR</string>
     <string name="stop">DETENER</string>
     <string name="mic_level">Nivel de micrófono</string>
+    <string name="music_level">Nivel de música</string>
+    <string name="monitor">Escuchar en el teléfono</string>
+    <string name="monitor_warning">Solo mientras estás en vivo. Usa audífonos para que no se acople el sonido.</string>
     <string name="settings_button">Ajustes de Zeno</string>
     <string name="config_empty">Sin configurar: abre Ajustes y llena los datos de Zeno.</string>
     <string name="config_summary">%1$s:%2$d %3$s</string>

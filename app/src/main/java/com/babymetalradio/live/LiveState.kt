@@ -17,6 +17,8 @@ data class LiveUiState(
     val message: String = "",
     /** Nivel del micrófono, de 0 a 1. */
     val micLevel: Float = 0f,
+    /** Nivel de la música de fondo (con ganancia y ducking), de 0 a 1. */
+    val musicLevel: Float = 0f,
     val elapsedSeconds: Long = 0L,
     /** Canción actual de la playlist (vacío si no hay ninguna). */
     val trackName: String = "",
@@ -41,6 +43,10 @@ object LiveState {
 
     fun setLevel(level: Float) {
         _state.value = _state.value.copy(micLevel = level.coerceIn(0f, 1f))
+    }
+
+    fun setMusicLevel(level: Float) {
+        _state.value = _state.value.copy(musicLevel = level.coerceIn(0f, 1f))
     }
 
     fun setElapsed(seconds: Long) {

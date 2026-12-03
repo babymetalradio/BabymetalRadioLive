@@ -25,6 +25,7 @@ object RadioController {
     private const val KEY_MIC_VOLUME = "mic_volume"
     private const val KEY_MUSIC_ENABLED = "music_enabled"
     private const val KEY_SHUFFLE = "shuffle"
+    private const val KEY_MONITOR = "monitor_enabled"
 
     private var appContext: Context? = null
     private var musicPlayer: MusicPlayer? = null
@@ -42,6 +43,13 @@ object RadioController {
     @Volatile
     var musicEnabled = true
 
+    /**
+     * ¿Se escucha la mezcla en el teléfono (monitoreo local)? Apagado
+     * por defecto: con el micrófono abierto y el altavoz se retroalimenta.
+     */
+    @Volatile
+    var monitorEnabled = false
+
     private val jingleUris = arrayOfNulls<String>(JinglePlayer.SLOT_COUNT)
     private val jingleNames = arrayOfNulls<String>(JinglePlayer.SLOT_COUNT)
 
@@ -53,6 +61,7 @@ object RadioController {
         musicVolume = prefs.getInt(KEY_MUSIC_VOLUME, 70).coerceIn(0, 100)
         micVolume = prefs.getInt(KEY_MIC_VOLUME, 100).coerceIn(0, 100)
         musicEnabled = prefs.getBoolean(KEY_MUSIC_ENABLED, true)
+        monitorEnabled = prefs.getBoolean(KEY_MONITOR, false)
         val player = MusicPlayer(app)
         player.shuffle = prefs.getBoolean(KEY_SHUFFLE, false)
         player.onTrackChanged = { name ->
@@ -117,6 +126,11 @@ object RadioController {
         musicEnabled = enabled
         prefs().edit().putBoolean(KEY_MUSIC_ENABLED, enabled).apply()
         LiveState.setMusic(currentTrackName() ?: "", isPlaying())
+    }
+
+    fun updateMonitorEnabled(enabled: Boolean) {
+        monitorEnabled = enabled
+        prefs().edit().putBoolean(KEY_MONITOR, enabled).apply()
     }
 
     fun setShuffle(enabled: Boolean) {
